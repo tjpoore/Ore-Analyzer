@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAVNET // MINING ANALYZER</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00d4ff">
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+      }
+    </script>
+
+    <style>
+        :root {
+            --bg-dark-main: #050b10;
+            --bg-card: #0c161f;
+            --text-primary: #fff;
+            --text-secondary: rgba(255, 255, 255, 0.65);
+            --accent-blue: #00d4ff;
+            --accent-green: #37e1a0;
+            --accent-red: #ff3d52;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --font-main: 'Segoe UI', Arial, sans-serif;
+            --font-mono: 'Consolas', 'Monaco', monospace;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-dark-main);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+            overflow-x: hidden;
+        }
+
+        .main-content { 
+            flex-grow: 1; 
+            padding: 25px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+            overflow-y: auto; 
+        }
+
+        .top-bar { 
+            width: 100%;
+            max-width: 800px;
+            display: flex; 
+            justify-content: space-between; 
+            color: var(--text-secondary); 
+            font-size: 0.7rem; 
+            letter-spacing: 1px; 
+            padding-bottom: 15px; 
+            border-bottom: 1px solid var(--border-color); 
+            margin-bottom: 30px;
+        }
+
+        .content-area { 
+            width: 100%;
+            max-width: 600px; 
+        }
+
+        .title-block { 
+            background-color: var(--bg-card); 
+            padding: 20px; 
+            border: 1px solid var(--border-color); 
+            border-radius: 4px; 
+            margin-bottom: 20px; 
+            position: relative; 
+            text-align: center;
+        }
+        
+        #install-btn {
+            background: rgba(0, 212, 255, 0.05); border: 2px solid var(--accent-blue);
+            color: var(--accent-blue); padding: 8px 16px; font-size: 0.85rem;
+            font-weight: 700; text-transform: uppercase; border-radius: 2px;
+            transition: 0.3s; cursor: pointer; display: none;
+            margin: 15px auto 0 auto;
+        }
+
+        .input-wrapper { 
+            background-color: var(--bg-card); 
+            padding: 25px; 
+            border: 1px solid var(--accent-blue); 
+            border-radius: 4px; 
+            margin-bottom: 25px; 
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.05); 
+        }
+
+        input { 
+            width: 100%; background: transparent; border: none; 
+            border-bottom: 2px solid var(--border-color); color: var(--text-primary); 
+            padding: 10px 0; font-size: 2.8rem; font-family: var(--font-mono); 
+            outline: none; text-align: center;
+        }
+        input:focus { border-bottom-color: var(--accent-blue); }
+
+        .result-card { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 18px; border: 1px solid var(--accent-blue); 
+            background-color: rgba(0, 212, 255, 0.1); 
+            border-radius: 4px; margin-bottom: 12px; font-family: var(--font-mono); 
+        }
+
+        .result-card.debris { border-color: var(--accent-red); background-color: rgba(255, 61, 82, 0.1); color: var(--accent-red); }
+
+        .multiplier { color: var(--accent-blue); font-size: 1.4rem; font-weight: 700; padding-left: 20px; border-left: 1px solid var(--border-color); }
+
+        /* --- Reference Section --- */
+        .ref-container {
+            margin-top: 30px; background: var(--bg-card);
+            border: 1px solid var(--border-color); border-radius: 4px; padding: 15px;
+        }
+
+        .ref-header-row {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 10px;
+        }
+
+        .ref-title { font-size: 0.7rem; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 2px; }
+
+        .mult-buttons { display: flex; gap: 5px; }
+
+        .m-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid var(--border-color);
+            color: var(--text-secondary); padding: 4px 8px; font-size: 0.7rem;
+            cursor: pointer; font-family: var(--font-mono); transition: 0.2s;
+        }
+
+        .m-btn:hover { background: rgba(0, 212, 255, 0.1); color: var(--accent-blue); }
+        .m-btn.active { background: var(--accent-blue); color: var(--bg-dark-main); border-color: var(--accent-blue); font-weight: bold; }
+
+        .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--font-mono); font-size: 0.75rem; }
+        .ref-item { display: flex; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .ref-n { color: var(--accent-blue); font-weight: bold; }
+
+        .footer-status { margin-top: auto; padding: 20px; font-size: 0.65rem; color: var(--text-secondary); text-align: center; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+<div class="main-content">
+    <div class="top-bar">
+        <span>[UEE_NAV_OPS] STANDALONE_SCANNER</span>
+        <span style="color: var(--accent-green);">LINK_STABLE // VERIFIED</span>
+    </div>
+
+    <div class="content-area">
+        <div class="title-block">
+            <div style="font-weight: 900; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 3px; color: var(--accent-blue);">Tactical Ore Analyzer</div>
+            <button id="install-btn">Install Module</button>
+        </div>
+
+        <div class="input-wrapper">
+            <input type="number" id="scanInput" placeholder="0000" oninput="runAnalysis()" autofocus>
+        </div>
+
+        <div id="results-area"></div>
+
+        <div class="ref-container">
+            <div class="ref-header-row">
+                <div class="ref-title">Signal Database</div>
+                <div class="mult-buttons">
+                    <button class="m-btn active" onclick="updateRef(1)">1x</button>
+                    <button class="m-btn" onclick="updateRef(2)">2x</button>
+                    <button class="m-btn" onclick="updateRef(3)">3x</button>
+                    <button class="m-btn" onclick="updateRef(4)">4x</button>
+                    <button class="m-btn" onclick="updateRef(5)">5x</button>
+                </div>
+            </div>
+            <div class="ref-grid" id="reference-grid"></div>
+        </div>
+    </div>
+
+    <div class="footer-status">SYSTEM_READY // BUILD_3.0 // STACK_LOGIC_ACTIVE</div>
+</div>
+
+<script>
+    const ores = [
+        { n: "Quantainium", v: 3170 }, { n: "Stileron", v: 3185 }, { n: "Savrilium", v: 3200 },
+        { n: "Ouratite", v: 3370 }, { n: "Riccite", v: 3385 }, { n: "Lindinium", v: 3400 },
+        { n: "Beryl", v: 3540 }, { n: "Taranite", v: 3555 }, { n: "Borase", v: 3570 },
+        { n: "Gold", v: 3585 }, { n: "Bexalite", v: 3600 }, { n: "Laranite", v: 3825 },
+        { n: "Aslarite", v: 3840 }, { n: "Titanium", v: 3855 }, { n: "Tungsten", v: 3870 },
+        { n: "Agricium", v: 3885 }, { n: "Torite", v: 3900 }, { n: "Hepherstanite", v: 4180 },
+        { n: "Tin", v: 4195 }, { n: "Quartz", v: 4210 }, { n: "Corundum", v: 4225 },
+        { n: "Copper", v: 4240 }, { n: "Silicon", v: 4255 }, { n: "Iron", v: 4270 },
+        { n: "Aluminium", v: 4285 }, { n: "Ice", v: 4300 }
+    ];
+
+    let currentMult = 1;
+
+    function updateRef(m) {
+        currentMult = m;
+        // Update button UI
+        document.querySelectorAll('.m-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText === m + 'X');
+        });
+        
+        const grid = document.getElementById('reference-grid');
+        grid.innerHTML = "";
+        ores.forEach(o => {
+            grid.innerHTML += `<div class="ref-item"><span>${o.n}</span><span class="ref-n">${o.v * m}</span></div>`;
+        });
+    }
+
+    function runAnalysis() {
+        const val = parseFloat(document.getElementById('scanInput').value);
+        const area = document.getElementById('results-area');
+        area.innerHTML = "";
+        if (!val) return;
+
+        let found = false;
+        if (val % 2000 === 0) {
+            area.innerHTML += `<div class="result-card debris"><div>HAZARD: DEBRIS FIELD</div><div class="multiplier">x${val/2000}</div></div>`;
+            found = true;
+        }
+        ores.forEach(o => {
+            if (val % o.v === 0) {
+                area.innerHTML += `<div class="result-card"><div>${o.n}<div style="font-size: 11px; opacity:0.6; margin-top:4px;">REF RS: ${o.v}</div></div><div class="multiplier">x${val/o.v}</div></div>`;
+                found = true;
+            }
+        });
+        if (!found) area.innerHTML = '<div style="text-align:center; opacity:0.3; font-size:0.8rem; margin-top:10px; margin-bottom: 20px;">[ NO POSITIVE SIGNATURES DETECTED ]</div>';
+    }
+
+    // Initialize
+    updateRef(1);
+
+    /* PWA Logic */
+    const installBtn = document.getElementById('install-btn');
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installBtn.style.display = 'block';
+    });
+    installBtn.addEventListener('click', () => {
+        installBtn.style.display = 'none';
+        deferredPrompt.prompt();
+    });
+</script>
+</body>
+</html>
