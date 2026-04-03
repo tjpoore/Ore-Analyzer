@@ -2,6 +2,7 @@
 
 A high-performance, standalone web utility designed for deep-space mining operations. This tool allows miners to input raw **RS (Remote Scan) signatures** to instantly identify ore types and quantities based on signal multipliers.
 
+[Live Demo Link] https://tjpoore.github.io/Ore-Analyzer/
 
 ---
 
