@@ -3,10 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NAVNET // MINING ANALYZER</title>
+    <title>NAVNET // SCAN IDENTIFIER v8.5</title>
     
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#00d4ff">
+
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <script>
       if ('serviceWorker' in navigator) {
@@ -23,229 +25,278 @@
             --accent-blue: #00d4ff;
             --accent-green: #37e1a0;
             --accent-red: #ff3d52;
-            --border-color: rgba(255, 255, 255, 0.08);
-            --font-main: 'Segoe UI', Arial, sans-serif;
+            --border-color: rgba(255, 255, 255, 0.1);
             --font-mono: 'Consolas', 'Monaco', monospace;
+
+            --tier-legendary: #00e676; 
+            --tier-epic:      #00b0ff; 
+            --tier-rare:      #1a73e8; 
+            --tier-uncommon:  #78909c; 
+            --tier-common:    #616161; 
         }
 
         body {
-            margin: 0; padding: 0;
-            background-color: var(--bg-dark-main);
-            color: var(--text-primary);
-            font-family: var(--font-main);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            font-size: 14px;
-            overflow-x: hidden;
+            margin: 0; background-color: var(--bg-dark-main);
+            color: var(--text-primary); font-family: 'Segoe UI', sans-serif;
+            height: 100vh; display: flex; flex-direction: column; overflow: hidden;
         }
 
-        .main-content { 
-            flex-grow: 1; 
-            padding: 25px; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center;
-            overflow-y: auto; 
-        }
+        .main-content { flex-grow: 1; padding: 25px; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
 
-        .top-bar { 
-            width: 100%;
-            max-width: 800px;
-            display: flex; 
-            justify-content: space-between; 
-            color: var(--text-secondary); 
-            font-size: 0.7rem; 
-            letter-spacing: 1px; 
-            padding-bottom: 15px; 
-            border-bottom: 1px solid var(--border-color); 
-            margin-bottom: 30px;
-        }
-
-        .content-area { 
-            width: 100%;
-            max-width: 600px; 
-        }
-
-        .title-block { 
-            background-color: var(--bg-card); 
-            padding: 20px; 
-            border: 1px solid var(--border-color); 
-            border-radius: 4px; 
-            margin-bottom: 20px; 
-            position: relative; 
-            text-align: center;
-        }
-        
-        #install-btn {
-            background: rgba(0, 212, 255, 0.05); border: 2px solid var(--accent-blue);
-            color: var(--accent-blue); padding: 8px 16px; font-size: 0.85rem;
-            font-weight: 700; text-transform: uppercase; border-radius: 2px;
-            transition: 0.3s; cursor: pointer; display: none;
-            margin: 15px auto 0 auto;
-        }
+        .top-bar { width: 100%; max-width: 900px; display: flex; justify-content: space-between; color: var(--accent-blue); font-size: 0.75rem; letter-spacing: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); margin-bottom: 25px; text-transform: uppercase; }
 
         .input-wrapper { 
-            background-color: var(--bg-card); 
-            padding: 25px; 
-            border: 1px solid var(--accent-blue); 
-            border-radius: 4px; 
-            margin-bottom: 25px; 
-            box-shadow: 0 0 20px rgba(0, 212, 255, 0.05); 
+            background-color: var(--bg-card); padding: 20px; 
+            border: 1px solid var(--accent-blue); border-radius: 4px; 
+            margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 600px;
         }
 
-        input { 
-            width: 100%; background: transparent; border: none; 
-            border-bottom: 2px solid var(--border-color); color: var(--text-primary); 
-            padding: 10px 0; font-size: 2.8rem; font-family: var(--font-mono); 
-            outline: none; text-align: center;
+        .btn-row { display: flex; gap: 10px; }
+        button {
+            flex: 1; background: rgba(0, 212, 255, 0.1); border: 1px solid var(--accent-blue);
+            color: var(--accent-blue); padding: 12px; cursor: pointer; font-family: var(--font-mono); font-weight: bold; text-transform: uppercase; border-radius: 2px;
         }
-        input:focus { border-bottom-color: var(--accent-blue); }
+        button.active { border-color: var(--accent-green); color: var(--accent-green); background: rgba(55, 225, 160, 0.1); }
 
-        .result-card { 
-            display: flex; justify-content: space-between; align-items: center; 
-            padding: 18px; border: 1px solid var(--accent-blue); 
-            background-color: rgba(0, 212, 255, 0.1); 
-            border-radius: 4px; margin-bottom: 12px; font-family: var(--font-mono); 
+        input { width: 100%; background: transparent; border: none; border-bottom: 2px solid var(--border-color); color: var(--text-primary); padding: 10px 0; font-size: 2.5rem; font-family: var(--font-mono); outline: none; text-align: center; box-sizing: border-box;}
+
+        .tier-database { background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 4px; padding: 10px; font-family: var(--font-mono); font-size: 0.75rem; width: 100%; max-width: 900px;}
+        .tier-database.focus-mode .row:not(.user-highlight) { opacity: 0.15; filter: grayscale(0.5); }
+
+        .row { display: flex; align-items: center; height: 36px; border-bottom: 1px solid rgba(255,255,255,0.03); transition: opacity 0.3s ease; padding: 0 10px; }
+        .row.match { background: rgba(0, 212, 255, 0.2); border-left: 4px solid var(--accent-blue); opacity: 1 !important; filter: none !important; }
+        .row.user-highlight { background: rgba(255, 255, 255, 0.05); border-left: 2px solid var(--accent-blue); opacity: 1 !important; filter: none !important; }
+
+        .check-col { width: 30px; }
+        .name-col { width: 140px; text-transform: uppercase; font-weight: bold; }
+        .nodes-col { flex-grow: 1; display: flex; align-items: center; gap: 6px; }
+        .node { border: 1px solid currentColor; padding: 3px 8px; border-radius: 2px; font-size: 0.65rem; background: rgba(0,0,0,0.4); }
+        .node-line { width: 15px; height: 1px; background: currentColor; opacity: 0.2; }
+
+        /* MODALS & OVERLAYS */
+        #help-modal, #calibration-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 11, 16, 0.95); z-index: 20000; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
         }
-
-        .result-card.debris { border-color: var(--accent-red); background-color: rgba(255, 61, 82, 0.1); color: var(--accent-red); }
-
-        .multiplier { color: var(--accent-blue); font-size: 1.4rem; font-weight: 700; padding-left: 20px; border-left: 1px solid var(--border-color); }
-
-        /* --- Reference Section --- */
-        .ref-container {
-            margin-top: 30px; background: var(--bg-card);
-            border: 1px solid var(--border-color); border-radius: 4px; padding: 15px;
-        }
-
-        .ref-header-row {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 10px;
-        }
-
-        .ref-title { font-size: 0.7rem; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 2px; }
-
-        .mult-buttons { display: flex; gap: 5px; }
-
-        .m-btn {
-            background: rgba(255,255,255,0.05); border: 1px solid var(--border-color);
-            color: var(--text-secondary); padding: 4px 8px; font-size: 0.7rem;
-            cursor: pointer; font-family: var(--font-mono); transition: 0.2s;
-        }
-
-        .m-btn:hover { background: rgba(0, 212, 255, 0.1); color: var(--accent-blue); }
-        .m-btn.active { background: var(--accent-blue); color: var(--bg-dark-main); border-color: var(--accent-blue); font-weight: bold; }
-
-        .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--font-mono); font-size: 0.75rem; }
-        .ref-item { display: flex; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.03); }
-        .ref-n { color: var(--accent-blue); font-weight: bold; }
-
-        .footer-status { margin-top: auto; padding: 20px; font-size: 0.65rem; color: var(--text-secondary); text-align: center; opacity: 0.5; }
+        .modal-content { background: var(--bg-card); border: 2px solid var(--accent-blue); padding: 30px; max-width: 500px; border-radius: 4px; box-shadow: 0 0 30px rgba(0, 212, 255, 0.2); }
+        
+        .crop-container { position: relative; border: 2px solid var(--accent-blue); background: #000; overflow: hidden; }
+        #crop-box { position: absolute; border: 2px dashed var(--accent-green); pointer-events: none; display: none; background: rgba(55, 225, 160, 0.1); }
+        #video-preview { max-width: 90vw; max-height: 70vh; cursor: crosshair; display: block; }
+        
+        #video-feed, #ocr-canvas { display: none; }
     </style>
 </head>
 <body>
 
+<div id="help-modal">
+    <div class="modal-content">
+        <h2 style="color: var(--accent-blue); margin-top: 0; text-transform: uppercase; letter-spacing: 2px;">HUD Link Protocol</h2>
+        <ul style="color: var(--text-secondary); line-height: 1.6; font-size: 0.9rem; padding-left: 20px; margin-bottom: 25px;">
+            <li><strong>SHARE:</strong> Select the Star Citizen window (Borderless Windowed recommended).</li>
+            <li><strong>CALIBRATE:</strong> Click the target icon to set your scan zone.</li>
+            <li><strong>TARGET:</strong> Click and drag a box around the <strong>RS Signature</strong> value.</li>
+            <li><strong>MARGINS:</strong> Leave a small "black border" around the numbers. If edges touch the text, AI will fail.</li>
+            <li><strong>CONTRAST:</strong> Calibrate while facing a dark patch of space for the cleanest signal.</li>
+        </ul>
+        <button onclick="closeHelpAndStart()" style="width: 100%; background: var(--accent-blue); color: #000; border: none; padding: 14px; font-weight: 900; cursor: pointer; text-transform: uppercase;">Acknowledge & Establish Link</button>
+    </div>
+</div>
+
+<div id="calibration-overlay">
+    <div style="color: var(--accent-blue); margin-bottom: 10px; font-family: var(--font-mono); letter-spacing: 1px;">🎯 DRAW BOX OVER RS SIGNATURE VALUE</div>
+    <div class="crop-container">
+        <video id="video-preview" autoplay playsinline></video>
+        <div id="crop-box"></div>
+    </div>
+    <div style="margin-top: 20px;">
+        <button onclick="saveCalibration()" style="background: var(--accent-green); color: #000; min-width: 200px; border: none; padding: 12px; font-weight: 900; cursor: pointer;">💾 LOCK SCAN ZONE</button>
+    </div>
+</div>
+
 <div class="main-content">
     <div class="top-bar">
-        <span>[UEE_NAV_OPS] STANDALONE_SCANNER</span>
-        <span style="color: var(--accent-green);">LINK_STABLE // VERIFIED</span>
+        <span>[UEE_NAV_OPS] SCAN IDENTIFIER // v8.5</span>
+        <span>LINK: <span id="link-status">OFFLINE</span></span>
     </div>
 
-    <div class="content-area">
-        <div class="title-block">
-            <div style="font-weight: 900; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 3px; color: var(--accent-blue);">Tactical Ore Analyzer</div>
-            <button id="install-btn">Install Module</button>
-        </div>
-
+    <div class="content-area" style="width: 100%; max-width: 900px;">
         <div class="input-wrapper">
-            <input type="number" id="scanInput" placeholder="0000" oninput="runAnalysis()" autofocus>
+            <div class="btn-row">
+                <button id="start-scan-btn" onclick="startScreenCapture()">📡 LINK LIVE FEED</button>
+                <button id="calibrate-btn" onclick="openCalibration()" style="display:none;">🎯 CALIBRATE ZONE</button>
+            </div>
+            <input type="number" id="scanInput" placeholder="0000" oninput="checkComposition()" autofocus>
+            
+            <div id="live-readout" style="text-align: center; font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-secondary); padding-top: 10px; border-top: 1px solid var(--border-color); letter-spacing: 1.5px;">
+                AWAITING SIGNAL...
+            </div>
         </div>
 
         <div id="results-area"></div>
-
-        <div class="ref-container">
-            <div class="ref-header-row">
-                <div class="ref-title">Signal Database</div>
-                <div class="mult-buttons">
-                    <button class="m-btn active" onclick="updateRef(1)">1x</button>
-                    <button class="m-btn" onclick="updateRef(2)">2x</button>
-                    <button class="m-btn" onclick="updateRef(3)">3x</button>
-                    <button class="m-btn" onclick="updateRef(4)">4x</button>
-                    <button class="m-btn" onclick="updateRef(5)">5x</button>
-                </div>
-            </div>
-            <div class="ref-grid" id="reference-grid"></div>
-        </div>
+        <div class="tier-database" id="tier-database"></div>
     </div>
-
-    <div class="footer-status">SYSTEM_READY // BUILD_3.0 // STACK_LOGIC_ACTIVE</div>
 </div>
 
+<video id="video-feed" autoplay playsinline></video>
+<canvas id="ocr-canvas"></canvas>
+
 <script>
-    const ores = [
-        { n: "Quantainium", v: 3170 }, { n: "Stileron", v: 3185 }, { n: "Savrilium", v: 3200 },
-        { n: "Ouratite", v: 3370 }, { n: "Riccite", v: 3385 }, { n: "Lindinium", v: 3400 },
-        { n: "Beryl", v: 3540 }, { n: "Taranite", v: 3555 }, { n: "Borase", v: 3570 },
-        { n: "Gold", v: 3585 }, { n: "Bexalite", v: 3600 }, { n: "Laranite", v: 3825 },
-        { n: "Aslarite", v: 3840 }, { n: "Titanium", v: 3855 }, { n: "Tungsten", v: 3870 },
-        { n: "Agricium", v: 3885 }, { n: "Torite", v: 3900 }, { n: "Hepherstanite", v: 4180 },
-        { n: "Tin", v: 4195 }, { n: "Quartz", v: 4210 }, { n: "Corundum", v: 4225 },
-        { n: "Copper", v: 4240 }, { n: "Silicon", v: 4255 }, { n: "Iron", v: 4270 },
-        { n: "Aluminium", v: 4285 }, { n: "Ice", v: 4300 }
+    const compositionData = [
+        { n: "Quantainium", v: 3170, m: 2, c: "var(--tier-legendary)" },
+        { n: "Stileron", v: 3185, m: 2, c: "var(--tier-legendary)" },
+        { n: "Savrilium", v: 3200, m: 2, c: "var(--tier-legendary)" },
+        { n: "Ouratite", v: 3370, m: 3, c: "var(--tier-epic)" },
+        { n: "Riccite", v: 3385, m: 3, c: "var(--tier-epic)" },
+        { n: "Lindinium", v: 3400, m: 3, c: "var(--tier-epic)" },
+        { n: "Beryl", v: 3540, m: 4, c: "var(--tier-rare)" },
+        { n: "Taranite", v: 3555, m: 4, c: "var(--tier-rare)" },
+        { n: "Borase", v: 3570, m: 4, c: "var(--tier-rare)" },
+        { n: "Gold", v: 3585, m: 4, c: "var(--tier-rare)" },
+        { n: "Bexalite", v: 3600, m: 4, c: "var(--tier-rare)" },
+        { n: "Laranite", v: 3825, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Aslarite", v: 3840, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Titanium", v: 3855, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Tungsten", v: 3870, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Agricium", v: 3885, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Torite", v: 3900, m: 5, c: "var(--tier-uncommon)" },
+        { n: "Hephaestanite", v: 4180, m: 6, c: "var(--tier-common)" },
+        { n: "Tin", v: 4195, m: 6, c: "var(--tier-common)" },
+        { n: "Quartz", v: 4210, m: 6, c: "var(--tier-common)" },
+        { n: "Corundum", v: 4225, m: 6, c: "var(--tier-common)" },
+        { n: "Copper", v: 4240, m: 6, c: "var(--tier-common)" },
+        { n: "Silicon", v: 4255, m: 6, c: "var(--tier-common)" },
+        { n: "Iron", v: 4270, m: 6, c: "var(--tier-common)" },
+        { n: "Aluminium", v: 4285, m: 6, c: "var(--tier-common)" },
+        { n: "Ice", v: 4300, m: 6, c: "var(--tier-common)" }
     ];
 
-    let currentMult = 1;
+    const dbContainer = document.getElementById('tier-database');
+    const vPreview = document.getElementById('video-preview');
+    const cBox = document.getElementById('crop-box');
+    let cropCoords = { finalX: 0, finalY: 0, finalW: 0, finalH: 0 };
+    let isDragging = false, startX, startY;
 
-    function updateRef(m) {
-        currentMult = m;
-        // Update button UI
-        document.querySelectorAll('.m-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.innerText === m + 'X');
-        });
-        
-        const grid = document.getElementById('reference-grid');
-        grid.innerHTML = "";
-        ores.forEach(o => {
-            grid.innerHTML += `<div class="ref-item"><span>${o.n}</span><span class="ref-n">${o.v * m}</span></div>`;
-        });
-    }
-
-    function runAnalysis() {
-        const val = parseFloat(document.getElementById('scanInput').value);
-        const area = document.getElementById('results-area');
-        area.innerHTML = "";
-        if (!val) return;
-
-        let found = false;
-        if (val % 2000 === 0) {
-            area.innerHTML += `<div class="result-card debris"><div>HAZARD: DEBRIS FIELD</div><div class="multiplier">x${val/2000}</div></div>`;
-            found = true;
-        }
-        ores.forEach(o => {
-            if (val % o.v === 0) {
-                area.innerHTML += `<div class="result-card"><div>${o.n}<div style="font-size: 11px; opacity:0.6; margin-top:4px;">REF RS: ${o.v}</div></div><div class="multiplier">x${val/o.v}</div></div>`;
-                found = true;
+    function buildDatabase() {
+        dbContainer.innerHTML = "";
+        compositionData.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.className = 'row'; row.id = `row-${idx}`;
+            let nodesHtml = '';
+            for(let i=1; i<=item.m; i++) {
+                nodesHtml += `<div class="node">${(item.v * i).toLocaleString()}</div>`;
+                if(i < item.m) nodesHtml += `<div class="node-line"></div>`;
             }
+            row.innerHTML = `<div class="check-col"><input type="checkbox" onchange="updateFocusMode()"></div><div class="name-col" style="color:${item.c}">${item.n}</div><div class="nodes-col" style="color:${item.c}">${nodesHtml}</div>`;
+            dbContainer.appendChild(row);
         });
-        if (!found) area.innerHTML = '<div style="text-align:center; opacity:0.3; font-size:0.8rem; margin-top:10px; margin-bottom: 20px;">[ NO POSITIVE SIGNATURES DETECTED ]</div>';
     }
 
-    // Initialize
-    updateRef(1);
+    function checkComposition() {
+        const valInput = parseFloat(document.getElementById('scanInput').value);
+        document.querySelectorAll('.row').forEach(r => r.classList.remove('match'));
+        if (!valInput) return;
+        compositionData.forEach((item, idx) => {
+            if (valInput % item.v === 0) document.getElementById(`row-${idx}`).classList.add('match');
+        });
+    }
 
-    /* PWA Logic */
-    const installBtn = document.getElementById('install-btn');
-    let deferredPrompt;
-    window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-        installBtn.style.display = 'block';
-    });
-    installBtn.addEventListener('click', () => {
-        installBtn.style.display = 'none';
-        deferredPrompt.prompt();
-    });
+    function updateFocusMode() {
+        const anyChecked = document.querySelectorAll('input[type="checkbox"]:checked').length > 0;
+        dbContainer.classList.toggle('focus-mode', anyChecked);
+        document.querySelectorAll('.row').forEach((row) => {
+            row.classList.toggle('user-highlight', row.querySelector('input').checked);
+        });
+    }
+
+    function openCalibration() { document.getElementById('calibration-overlay').style.display = 'flex'; }
+    function saveCalibration() { document.getElementById('calibration-overlay').style.display = 'none'; }
+    function closeHelpAndStart() { document.getElementById('help-modal').style.display = 'none'; executeCapture(); }
+
+    vPreview.onmousedown = (e) => {
+        isDragging = true;
+        const rect = vPreview.getBoundingClientRect();
+        startX = e.clientX - rect.left; startY = e.clientY - rect.top;
+        cBox.style.display = 'block';
+        cBox.style.left = startX + 'px'; cBox.style.top = startY + 'px';
+        cBox.style.width = '0px'; cBox.style.height = '0px';
+    };
+
+    vPreview.onmousemove = (e) => {
+        if (!isDragging) return;
+        const rect = vPreview.getBoundingClientRect();
+        let curX = e.clientX - rect.left, curY = e.clientY - rect.top;
+        let w = curX - startX, h = curY - startY;
+        cBox.style.width = Math.abs(w) + 'px'; cBox.style.height = Math.abs(h) + 'px';
+        cBox.style.left = (w < 0 ? curX : startX) + 'px';
+        cBox.style.top = (h < 0 ? curY : startY) + 'px';
+    };
+
+    vPreview.onmouseup = () => {
+        isDragging = false;
+        const rect = vPreview.getBoundingClientRect();
+        const video = document.getElementById('video-feed');
+        const scaleX = video.videoWidth / rect.width;
+        const scaleY = video.videoHeight / rect.height;
+        cropCoords.finalX = parseFloat(cBox.style.left) * scaleX;
+        cropCoords.finalY = parseFloat(cBox.style.top) * scaleY;
+        cropCoords.finalW = parseFloat(cBox.style.width) * scaleX;
+        cropCoords.finalH = parseFloat(cBox.style.height) * scaleY;
+    };
+
+    async function startScreenCapture() {
+        document.getElementById('help-modal').style.display = 'flex';
+    }
+
+    async function executeCapture() {
+        try {
+            const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" } });
+            document.getElementById('video-feed').srcObject = stream;
+            vPreview.srcObject = stream;
+            document.getElementById('start-scan-btn').classList.add('active');
+            document.getElementById('calibrate-btn').style.display = 'block';
+            document.getElementById('link-status').innerText = "LIVE";
+            document.getElementById('link-status').style.color = "var(--accent-green)";
+            setInterval(doOCR, 1200);
+        } catch (err) { console.error(err); }
+    }
+
+    async function doOCR() {
+        if (cropCoords.finalW <= 0) return;
+        const video = document.getElementById('video-feed');
+        const canvas = document.getElementById('ocr-canvas');
+        const readout = document.getElementById('live-readout');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = cropCoords.finalW; canvas.height = cropCoords.finalH;
+        ctx.drawImage(video, cropCoords.finalX, cropCoords.finalY, cropCoords.finalW, cropCoords.finalH, 0, 0, canvas.width, canvas.height);
+        
+        // Thresholding for Cyan/Blue HUD
+        ctx.filter = 'grayscale(1) invert(1) brightness(1.8) contrast(5)';
+        ctx.drawImage(canvas, 0, 0);
+
+        try {
+            const result = await Tesseract.recognize(canvas, 'eng', {
+                tessedit_char_whitelist: '0123456789'
+            });
+            const text = result.data.text.replace(/[^0-9]/g, ''); 
+
+            if (text.length >= 4) {
+                const newVal = text.substring(0, 5);
+                readout.innerText = `SIGNAL LOCKED: ${newVal}`;
+                readout.style.color = "var(--accent-green)";
+                if (document.getElementById('scanInput').value !== newVal) {
+                    document.getElementById('scanInput').value = newVal;
+                    checkComposition();
+                }
+            } else {
+                readout.innerText = "SIGNAL NOISE...";
+                readout.style.color = "var(--text-secondary)";
+            }
+        } catch (err) { console.error(err); }
+    }
+
+    buildDatabase();
 </script>
 </body>
 </html>
